@@ -1,9 +1,15 @@
-//! remaining_cap, is_chargeable and the per-party listings.
+//! version, remaining_cap, is_chargeable and the per-party listings.
 
 use soroban_sdk::{testutils::Address as _, Address};
 
 use super::setup::{expect_err, Setup, AMOUNT, CAP, INTERVAL};
-use crate::{Error, SubStatus};
+use crate::{Error, SubStatus, VERSION};
+
+#[test]
+fn version_reports_the_contract_version() {
+    let s = Setup::new();
+    assert_eq!(s.client.version(), VERSION);
+}
 
 #[test]
 fn get_registry_and_get_plan_contract_are_none_before_those_links_are_set() {

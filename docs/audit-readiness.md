@@ -108,7 +108,7 @@ renames or removes an entry point (see the PR template checklist).
 | Setup (admin, once each) | `initialize`, `set_plan_contract`, `set_registry` |
 | Subscriber | `subscribe`, `subscribe_simple`, `subscribe_until`, `pause`, `resume`, `cancel`, `cancel_all`, `refresh_allowance` |
 | Merchant | `charge`, `batch_charge`, `batch_charge_soft`, `merchant_end`, `associate_plan` |
-| Views | `get_plan_contract`, `get_registry`, `get_admin`, `get_subscription`, `get_subscription_by_id`, `is_chargeable`, `charge_status`, `remaining_cap`, `get_by_subscriber`, `get_by_merchant`, `get_subscription_count`, `get_subscription_count_by_subscriber`, `get_subscription_count_by_merchant`, `get_subscription_summary`, `get_by_subscriber_page`, `get_by_merchant_page`, `count_by_plan`, `get_by_plan`, `get_by_plan_page` |
+| Views | `version`, `get_plan_contract`, `get_registry`, `get_admin`, `get_subscription`, `get_subscription_by_id`, `is_chargeable`, `charge_status`, `remaining_cap`, `get_by_subscriber`, `get_by_merchant`, `get_subscription_count`, `get_subscription_count_by_subscriber`, `get_subscription_count_by_merchant`, `get_subscription_summary`, `get_by_subscriber_page`, `get_by_merchant_page`, `count_by_plan`, `get_by_plan`, `get_by_plan_page` |
 
 Additions since v0.1.0 that the auth table above also covers: `subscribe_until`
 (expiry), `batch_charge` / `batch_charge_soft`, `merchant_end` (merchant can end

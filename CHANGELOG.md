@@ -16,6 +16,9 @@ discriminants are append-only and never renumbered.
   explicitly to `subscribe`.
 
 ### Added
+- `version()` and `VERSION` on the subscription contract, as the plan and
+  registry contracts already have, so clients can tell which interface a
+  deployed contract exposes.
 - `subscribe_simple`: convenience overload of `subscribe` with no trial
   period, for backward-compatible callers.
 - `batch_charge_soft`: charges many subscriptions in one call, skipping
