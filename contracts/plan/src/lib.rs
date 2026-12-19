@@ -441,14 +441,17 @@ impl PlanContract {
     ///
     /// If `offset` is at or beyond the number of plans for the token, an
     /// empty vector is returned (no error). This is documented behavior.
+    ///
+    /// `limit` must be between 1 and [`MAX_PAGE_SIZE`]; otherwise
+    /// [`Error::InvalidPageSize`] is returned, as in the other page views.
     pub fn get_plans_by_token(
         env: Env,
         token: Address,
         offset: u32,
         limit: u32,
     ) -> Result<Vec<Plan>, Error> {
-        if limit == 0 {
-            return Ok(Vec::new(&env));
+        if limit == 0 || limit > MAX_PAGE_SIZE {
+            return Err(Error::InvalidPageSize);
         }
         let mut out = Vec::new(&env);
         let ids = storage::read_index(&env, &DataKey::ByToken(token));

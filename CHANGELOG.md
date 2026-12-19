@@ -6,6 +6,9 @@ discriminants are append-only and never renumbered.
 ## Unreleased
 
 ### Changed
+- `get_plans_by_token` rejects a `limit` of 0 or above `MAX_PAGE_SIZE` with
+  `InvalidPageSize`, matching the other plan page views and the documented
+  behavior.
 - **ABI break:** `subscribe` now takes a required `trial_ledgers: u32`
   argument. Callers compiled against the old signature (testnet scripts, CLI
   examples) must be rebuilt or they fail with a decode error.

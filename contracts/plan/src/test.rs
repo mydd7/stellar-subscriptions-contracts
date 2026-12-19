@@ -805,10 +805,18 @@ fn get_plans_by_token_respects_offset_and_limit() {
 }
 
 #[test]
-fn get_plans_by_token_zero_limit_returns_empty() {
+fn get_plans_by_token_rejects_an_invalid_limit() {
     let s = Setup::new();
     s.create(&s.merchant, "A");
-    assert!(s.client.get_plans_by_token(&s.token, &0, &0).is_empty());
+    expect_err(
+        s.client.try_get_plans_by_token(&s.token, &0, &0),
+        Error::InvalidPageSize,
+    );
+    expect_err(
+        s.client
+            .try_get_plans_by_token(&s.token, &0, &(MAX_PAGE_SIZE + 1)),
+        Error::InvalidPageSize,
+    );
 }
 
 #[test]
