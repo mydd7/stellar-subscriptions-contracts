@@ -9,8 +9,8 @@
 #   DEMO=1 ./scripts/deploy.sh      # also run a live plan -> subscribe -> charge
 #   NETWORK=testnet ./scripts/deploy.sh --verify-only
 #
-# Requirements: the stellar CLI, jq (when deploying), and, for Testnet,
-# internet access to fund new identities through friendbot.
+# Requirements: the stellar CLI, jq (for deploying and verifying links), and,
+# for Testnet, internet access to fund new identities through friendbot.
 #
 # Linking is one-shot by design: each contract accepts its links exactly
 # once and only before its first plan or subscription. So this script always
@@ -72,26 +72,6 @@ read_link() {
     --network "$NETWORK" --send=no --no-cache -- "$2"
 }
 
-if [[ "${1:-}" == "--verify-only" ]]; then
-  if [[ ! -f "$OUT_FILE" ]]; then
-    echo "error: deployment file not found: $OUT_FILE" >&2
-    exit 1
-  fi
-  # shellcheck disable=SC1090
-  source "$OUT_FILE"
-  : "${ADMIN:?missing admin in deployment file}"
-  : "${REGISTRY_CONTRACT_ID:?missing registry ID in deployment file}"
-  : "${PLAN_CONTRACT_ID:?missing plan ID in deployment file}"
-  : "${SUBSCRIPTION_CONTRACT_ID:?missing subscription ID in deployment file}"
-  writers="$(read_link "$REGISTRY_CONTRACT_ID" get_writers)"
-  plan_registry="$(read_link "$PLAN_CONTRACT_ID" get_registry)"
-  subscription_plan="$(read_link "$SUBSCRIPTION_CONTRACT_ID" get_plan_contract)"
-  subscription_registry="$(read_link "$SUBSCRIPTION_CONTRACT_ID" get_registry)"
-  printf 'Registry writers: %s\nPlan registry: %s\nSubscription plan: %s\nSubscription registry: %s\n' \
-    "$writers" "$plan_registry" "$subscription_plan" "$subscription_registry"
-  exit 0
-fi
-
 command -v jq >/dev/null || {
   echo "error: jq is required to verify deployment links" >&2
   exit 1
@@ -104,6 +84,30 @@ require_link() {
     exit 1
   fi
 }
+
+if [[ "${1:-}" == "--verify-only" ]]; then
+  if [[ ! -f "$OUT_FILE" ]]; then
+    echo "error: deployment file not found: $OUT_FILE" >&2
+    exit 1
+  fi
+  # shellcheck disable=SC1090
+  source "$OUT_FILE"
+  : "${ADMIN:?missing admin in deployment file}"
+  : "${REGISTRY_CONTRACT_ID:?missing registry ID in deployment file}"
+  : "${PLAN_CONTRACT_ID:?missing plan ID in deployment file}"
+  : "${SUBSCRIPTION_CONTRACT_ID:?missing subscription ID in deployment file}"
+  writers="$(read_link "$REGISTRY_CONTRACT_ID" get_writers)"
+  plan_registry="$(read_link "$PLAN_CONTRACT_ID" get_registry | jq -r '.')"
+  subscription_plan="$(read_link "$SUBSCRIPTION_CONTRACT_ID" get_plan_contract | jq -r '.')"
+  subscription_registry="$(read_link "$SUBSCRIPTION_CONTRACT_ID" get_registry | jq -r '.')"
+  require_link "Registry subscription writer" "$SUBSCRIPTION_CONTRACT_ID" "$(jq -r '.subscription_contract' <<<"$writers")"
+  require_link "Registry plan writer" "$PLAN_CONTRACT_ID" "$(jq -r '.plan_contract' <<<"$writers")"
+  require_link "Plan registry" "$REGISTRY_CONTRACT_ID" "$plan_registry"
+  require_link "Subscription plan" "$PLAN_CONTRACT_ID" "$subscription_plan"
+  require_link "Subscription registry" "$REGISTRY_CONTRACT_ID" "$subscription_registry"
+  echo "All deployment links verified."
+  exit 0
+fi
 
 echo "==> Network:  $NETWORK"
 echo "==> Identity: $IDENTITY"
