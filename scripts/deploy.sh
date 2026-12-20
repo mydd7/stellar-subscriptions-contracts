@@ -85,26 +85,44 @@ require_link() {
   fi
 }
 
+verify_writers() {
+  local registry="$1" subscription="$2" plan="$3" writers actual
+  writers="$(read_link "$registry" get_writers)"
+  actual="$(jq -j '.subscription_contract' <<<"$writers")"
+  require_link "Registry subscription writer" "$subscription" "$actual"
+  actual="$(jq -j '.plan_contract' <<<"$writers")"
+  require_link "Registry plan writer" "$plan" "$actual"
+}
+
+verify_link() {
+  local label="$1" expected="$2" contract="$3" getter="$4" actual
+  actual="$(read_link "$contract" "$getter" | jq -j '.')"
+  require_link "$label" "$expected" "$actual"
+}
+
 if [[ "${1:-}" == "--verify-only" ]]; then
   if [[ ! -f "$OUT_FILE" ]]; then
     echo "error: deployment file not found: $OUT_FILE" >&2
     exit 1
   fi
-  # shellcheck disable=SC1090
-  source "$OUT_FILE"
+  unset ADMIN REGISTRY_CONTRACT_ID PLAN_CONTRACT_ID SUBSCRIPTION_CONTRACT_ID
+  while IFS='=' read -r key value || [[ -n "$key" ]]; do
+    value="${value%$'\r'}"
+    case "$key" in
+      NETWORK) require_link "Deployment network" "$NETWORK" "$value" ;;
+      ADMIN|REGISTRY_CONTRACT_ID|PLAN_CONTRACT_ID|SUBSCRIPTION_CONTRACT_ID)
+        printf -v "$key" '%s' "$value"
+        ;;
+    esac
+  done <"$OUT_FILE"
   : "${ADMIN:?missing admin in deployment file}"
   : "${REGISTRY_CONTRACT_ID:?missing registry ID in deployment file}"
   : "${PLAN_CONTRACT_ID:?missing plan ID in deployment file}"
   : "${SUBSCRIPTION_CONTRACT_ID:?missing subscription ID in deployment file}"
-  writers="$(read_link "$REGISTRY_CONTRACT_ID" get_writers)"
-  plan_registry="$(read_link "$PLAN_CONTRACT_ID" get_registry | jq -r '.')"
-  subscription_plan="$(read_link "$SUBSCRIPTION_CONTRACT_ID" get_plan_contract | jq -r '.')"
-  subscription_registry="$(read_link "$SUBSCRIPTION_CONTRACT_ID" get_registry | jq -r '.')"
-  require_link "Registry subscription writer" "$SUBSCRIPTION_CONTRACT_ID" "$(jq -r '.subscription_contract' <<<"$writers")"
-  require_link "Registry plan writer" "$PLAN_CONTRACT_ID" "$(jq -r '.plan_contract' <<<"$writers")"
-  require_link "Plan registry" "$REGISTRY_CONTRACT_ID" "$plan_registry"
-  require_link "Subscription plan" "$PLAN_CONTRACT_ID" "$subscription_plan"
-  require_link "Subscription registry" "$REGISTRY_CONTRACT_ID" "$subscription_registry"
+  verify_writers "$REGISTRY_CONTRACT_ID" "$SUBSCRIPTION_CONTRACT_ID" "$PLAN_CONTRACT_ID"
+  verify_link "Plan registry" "$REGISTRY_CONTRACT_ID" "$PLAN_CONTRACT_ID" get_registry
+  verify_link "Subscription plan" "$PLAN_CONTRACT_ID" "$SUBSCRIPTION_CONTRACT_ID" get_plan_contract
+  verify_link "Subscription registry" "$REGISTRY_CONTRACT_ID" "$SUBSCRIPTION_CONTRACT_ID" get_registry
   echo "All deployment links verified."
   exit 0
 fi
@@ -133,18 +151,13 @@ invoke "$IDENTITY" "$SUBSCRIPTION_ID" initialize --admin "$ADMIN" >/dev/null
 echo "==> Linking (one-shot, before any plan or subscription exists)..."
 invoke "$IDENTITY" "$REGISTRY_ID" set_writers --admin "$ADMIN" \
   --subscription_contract "$SUBSCRIPTION_ID" --plan_contract "$PLAN_ID" >/dev/null
-writers="$(read_link "$REGISTRY_ID" get_writers)"
-require_link "Registry subscription writer" "$SUBSCRIPTION_ID" "$(jq -r '.subscription_contract' <<<"$writers")"
-require_link "Registry plan writer" "$PLAN_ID" "$(jq -r '.plan_contract' <<<"$writers")"
+verify_writers "$REGISTRY_ID" "$SUBSCRIPTION_ID" "$PLAN_ID"
 invoke "$IDENTITY" "$PLAN_ID" set_registry --admin "$ADMIN" --registry "$REGISTRY_ID" >/dev/null
-plan_registry="$(read_link "$PLAN_ID" get_registry | jq -r '.')"
-require_link "Plan registry" "$REGISTRY_ID" "$plan_registry"
+verify_link "Plan registry" "$REGISTRY_ID" "$PLAN_ID" get_registry
 invoke "$IDENTITY" "$SUBSCRIPTION_ID" set_plan_contract --admin "$ADMIN" --plan_contract "$PLAN_ID" >/dev/null
-subscription_plan="$(read_link "$SUBSCRIPTION_ID" get_plan_contract | jq -r '.')"
-require_link "Subscription plan" "$PLAN_ID" "$subscription_plan"
+verify_link "Subscription plan" "$PLAN_ID" "$SUBSCRIPTION_ID" get_plan_contract
 invoke "$IDENTITY" "$SUBSCRIPTION_ID" set_registry --admin "$ADMIN" --registry "$REGISTRY_ID" >/dev/null
-subscription_registry="$(read_link "$SUBSCRIPTION_ID" get_registry | jq -r '.')"
-require_link "Subscription registry" "$REGISTRY_ID" "$subscription_registry"
+verify_link "Subscription registry" "$REGISTRY_ID" "$SUBSCRIPTION_ID" get_registry
 
 mkdir -p "$(dirname "$OUT_FILE")"
 cat >"$OUT_FILE" <<EOF
