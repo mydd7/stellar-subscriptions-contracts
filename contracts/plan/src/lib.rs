@@ -436,14 +436,10 @@ impl PlanContract {
         storage::read_index(&env, &DataKey::ByToken(token)).len()
     }
 
-    /// Plans billed in a token, oldest first. Returns up to `limit` plans
-    /// starting at offset `offset`.
+    /// Return plans for `token` in creation order, starting at `offset`.
     ///
-    /// If `offset` is at or beyond the number of plans for the token, an
-    /// empty vector is returned (no error). This is documented behavior.
-    ///
-    /// `limit` must be between 1 and [`MAX_PAGE_SIZE`]; otherwise
-    /// [`Error::InvalidPageSize`] is returned, as in the other page views.
+    /// A `limit` outside `1..=MAX_PAGE_SIZE` returns [`Error::InvalidPageSize`].
+    /// With a valid limit, offsets at or beyond the end return an empty page.
     pub fn get_plans_by_token(
         env: Env,
         token: Address,
@@ -455,13 +451,10 @@ impl PlanContract {
         }
         let mut out = Vec::new(&env);
         let ids = storage::read_index(&env, &DataKey::ByToken(token));
-        let end = offset.checked_add(limit).ok_or(Error::Overflow)?;
-        let len = ids.len();
-        if offset >= len {
-            return Ok(Vec::new(&env));
-        }
-        for i in offset..end.min(len) {
-            out.push_back(storage::read_plan(&env, ids.get(i).unwrap())?);
+        let end = offset.saturating_add(limit).min(ids.len());
+        for i in offset..end {
+            let id = ids.get(i).ok_or(Error::PlanNotFound)?;
+            out.push_back(storage::read_plan(&env, id)?);
         }
         Ok(out)
     }
