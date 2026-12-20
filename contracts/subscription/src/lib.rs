@@ -3,7 +3,8 @@
 //!
 //! Recurring pull payments on Soroban. A subscriber grants a bounded,
 //! revocable authorization once; the merchant then pulls a fixed amount per
-//! billing interval.
+//! billing interval. Clients can query [`SubscriptionContract::version`]
+//! before initialization to identify the supported interface.
 
 mod allowance;
 mod errors;
@@ -28,7 +29,7 @@ pub const MAX_BATCH: u32 = 20;
 /// call, so a large history cannot exceed the transaction budget.
 pub const MAX_LIST_SIZE: u32 = 200;
 
-/// Version of this contract, bumped on each incompatible change.
+/// Subscription interface version. Increment it for incompatible changes.
 pub const VERSION: u32 = 1;
 
 #[contract]
@@ -36,7 +37,7 @@ pub struct SubscriptionContract;
 
 #[contractimpl]
 impl SubscriptionContract {
-    /// Version of this contract.
+    /// Return the interface version without reading contract state.
     pub fn version() -> u32 {
         VERSION
     }

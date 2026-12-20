@@ -1,14 +1,38 @@
 //! version, remaining_cap, is_chargeable and the per-party listings.
 
-use soroban_sdk::{testutils::Address as _, Address};
+use soroban_sdk::{
+    testutils::Address as _,
+    xdr::{InvokeContractArgs, Limits, ReadXdr},
+    Address, Env, Symbol, TryFromVal, Vec,
+};
 
 use super::setup::{expect_err, Setup, AMOUNT, CAP, INTERVAL};
-use crate::{Error, SubStatus, VERSION};
+use crate::{Error, SubStatus, SubscriptionContract, SubscriptionContractClient, VERSION};
 
 #[test]
-fn version_reports_the_contract_version() {
-    let s = Setup::new();
-    assert_eq!(s.client.version(), VERSION);
+fn version_reports_the_contract_version() -> Result<(), &'static str> {
+    const VERSION_CALL: &[u8; 52] = b"\0\0\0\x01\
+        \0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\
+        \0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\
+        \0\0\0\x07version\0\0\0\0\0";
+    let env = Env::default();
+    let call = InvokeContractArgs::from_xdr(VERSION_CALL, Limits::none())
+        .map_err(|_| "invalid version invocation fixture")?;
+    let id =
+        Address::try_from_val(&env, &call.contract_address).map_err(|_| "invalid contract id")?;
+    let function = Symbol::try_from_val(&env, &call.function_name).map_err(|_| "invalid symbol")?;
+    assert!(call.args.is_empty());
+
+    env.register_at(&id, SubscriptionContract, ());
+    assert_eq!(
+        env.invoke_contract::<u32>(&id, &function, Vec::new(&env)),
+        VERSION
+    );
+    assert_eq!(
+        SubscriptionContractClient::new(&env, &id).version(),
+        VERSION
+    );
+    Ok(())
 }
 
 #[test]

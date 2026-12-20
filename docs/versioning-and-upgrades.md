@@ -89,24 +89,22 @@ against a different registry instance entirely, are simply absent from it
 
 ## Bumping a contract `VERSION`
 
-Each contract exposes its crate's `VERSION` constant
-(`contracts/*/src/lib.rs`) through `version()`: `PlanContract::version()`,
-`RegistryContract::version()` and `SubscriptionContract::version()`. It is
-the only on-chain signal clients have that a contract's interface changed,
-so bump `VERSION` whenever a change is incompatible for existing callers:
+The plan, registry and subscription contracts each expose their own
+`VERSION` through `version()`. A client can read this value before
+initialization. An older subscription deployment may lack the entry point
+entirely, so a failed lookup does not establish a version number.
 
-- renumbering, removing or reusing an error code or enum discriminant;
-- changing a function signature, argument order or return type;
-- changing the shape of a stored or returned type;
-- changing the storage layout or the behaviour of an existing entry point.
+Increment the affected contract's `VERSION` for incompatible changes to
+function signatures, return values, storage layout or behavior. Additive,
+backwards-compatible changes can keep the current number. Existing error
+codes and enum discriminants must stay unchanged even when the version
+increases.
 
-Additive, backwards-compatible changes do not need a bump. To bump:
-
-1. Increment `VERSION` by one. Never reuse a value.
-2. Update every hard-coded version assertion (`version_is_1` in the
-   contract's `test.rs`) to the new number; the other version tests follow
-   the constant.
-3. Record the break in `CHANGELOG.md` and update `docs/errors.json` if codes
-   changed.
-4. Deploy a new instance and relink it, since there is no in-place upgrade
-   (see above).
+1. Choose the next unused version number for the affected contract.
+2. Update tests that assert a specific number. Tests comparing `version()`
+   to `VERSION` continue to follow the constant.
+3. Record the change in `CHANGELOG.md` and add any new error codes to
+   `docs/errors.json`.
+4. Deploy fresh instances for every link that needs a different address.
+   Configure those links before first use. Existing links and stored
+   subscriptions stay on the original instances.
