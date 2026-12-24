@@ -386,6 +386,10 @@ impl RegistryContract {
 
     /// One page of a merchant's subscription records, oldest first.
     ///
+    /// Returns up to `limit` records starting at position `start` in that
+    /// merchant's list. A merchant with no subscriptions, or a `start` past
+    /// the end, yields an empty list. `limit` must be between 1 and
+    /// [`MAX_PAGE_SIZE`]; otherwise the call fails with `PageSizeTooLarge`.
     /// `start` is a cursor over that merchant's registered-id list (oldest
     /// first): the page holds the records at positions
     /// `start..start + limit` of the list, clipped to the merchant's
@@ -398,6 +402,11 @@ impl RegistryContract {
         start: u32,
         limit: u32,
     ) -> Result<Vec<SubscriptionRecord>, Error> {
+        if limit == 0 || limit > MAX_PAGE_SIZE {
+            return Err(Error::PageSizeTooLarge);
+        }
+        let ids = storage::read_merchant_ids(&env, &merchant);
+        let end = start.saturating_add(limit).min(ids.len());
         check_page_limit(limit)?;
         let total = storage::read_merchant_stats(&env, &merchant).subscriptions;
         let chunks = storage::merchant_chunk_count(&env, &merchant)?;

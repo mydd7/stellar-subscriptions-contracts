@@ -249,6 +249,26 @@ fn merchant_records_are_listed_with_pagination() {
 }
 
 #[test]
+fn merchant_page_limit_boundaries() {
+    let s = Setup::new();
+    s.register(1);
+    let at_the_cap = s
+        .client
+        .get_sub_records_by_merchant(&s.merchant, &0, &crate::MAX_PAGE_SIZE);
+    assert_eq!(at_the_cap.len(), 1);
+    assert_eq!(at_the_cap.get(0).unwrap().id, 1);
+    expect_err(
+        s.client
+            .try_get_sub_records_by_merchant(&s.merchant, &0, &(crate::MAX_PAGE_SIZE + 1)),
+        Error::PageSizeTooLarge,
+    );
+    expect_err(
+        s.client.try_get_sub_records_by_merchant(&s.merchant, &0, &0),
+        Error::PageSizeTooLarge,
+    );
+}
+
+#[test]
 fn merchant_with_no_subscriptions_gets_an_empty_list() {
     let s = Setup::new();
     s.register(1);

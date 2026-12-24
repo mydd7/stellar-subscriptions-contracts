@@ -89,7 +89,7 @@ Indexers can follow these events instead of polling `get_stats`.
 | `get_subscription_record(subscription_id)` | anyone | |
 | `get_all_subscriptions() -> Vec<u64>` | anyone | Oldest first. |
 | `get_all_subscriptions_page(page, limit) -> Result<Vec<u64>, Error>` | anyone | Paginated, oldest first. |
-| `get_sub_records_by_merchant(merchant, start, limit) -> Result<Vec<SubscriptionRecord>, Error>` | anyone | One page of a merchant's records, oldest first. Empty if none or `start` is past the end. |
+| `get_sub_records_by_merchant(merchant, start, limit) -> Result<Vec<SubscriptionRecord>, Error>` | anyone | One page of a merchant's records, oldest first. Empty if none or `start` is past the end. `limit` must be 1 to `MAX_PAGE_SIZE` (100) or `PageSizeTooLarge`. |
 | `get_all_subscriptions() -> Vec<u64>` | anyone | **Deprecated.** Oldest first. O(n): reads every id in one call. Prefer the paged form. |
 | `get_all_subscriptions_page(start, limit) -> Result<Vec<u64>, Error>` | anyone | Up to `limit` ids from index `start`, oldest first. `limit` ≤ `MAX_PAGE_SIZE` (100) or `PageSizeTooLarge`. |
 | `get_active_subscriptions() -> Vec<u64>` | anyone | Oldest first. |
